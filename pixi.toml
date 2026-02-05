@@ -1,0 +1,56 @@
+[workspace]
+channels = ["conda-forge", "bioconda"]
+name = "scratch"
+platforms = ["linux-64"]
+version = "0.1.0"
+
+[tasks]
+cleanup = "rm -rf slurm_logs/ .snakemake/"
+
+[dependencies]
+openjdk = "11.*"
+fastqc = ">=0.12.1,<0.13"
+falco = ">=1.2.5,<2"
+
+[tasks._get_sizes]
+args = ["folder", "sample"]
+cmd = "du /scratch/projects/DATA/data/fastq{{ folder }}/{{ sample }}.fastq.gz > size{{ folder }}.tsv"
+
+[tasks.run_fastqc]
+args = ["folder", "sample"]
+cmd = "fastqc /scratch/projects/DATA/data/fastq{{ folder }}/{{ sample }}.fastq.gz -o fastqc_{{ folder }}_{{ sample }} --extract --memory 10000"
+
+[tasks.run_falco]
+args = ["folder", "sample"]
+cmd = "fastqc /scratch/projects/DATA/data/fastq{{ folder }}/{{ sample }}.fastq.gz -o fastqc_{{ folder }}_{{ sample }}"
+
+
+
+[feature.plotit.dependencies]
+python = "*"
+
+[feature.plotit.pypi-dependencies]
+matplotlib = "*"
+seaborn = "*"
+pandas = "*"
+
+[feature.plotit.tasks.plot_all]
+cmd = "mkdir -p plots && python scripts/plotit.py"
+
+
+[feature.pipeline.dependencies]
+snakemake = ">=9.16.2,<10"
+snakemake-executor-plugin-slurm = { version = ">=2.1.0,<3", channel = "bioconda" }
+
+[feature.pipeline.tasks.dry_run]
+cmd = "snakemake --cores 1 --dry-run --printshellcmds"
+
+[feature.pipeline.tasks.run_sbatch]
+cmd = "sbatch submit_pipeline.sh"
+
+[feature.pipeline.tasks.run_srun]
+cmd = "srun submit_pipeline.sh"
+
+[environments]
+plotit = { features = ["plotit"], no-default-feature = true }
+pipeline = ["pipeline", "plotit"]
