@@ -1,0 +1,10 @@
+data_dir:   "/scratch/projects/DATA/data"
+output_dir: "outputs"
+log_dir:    "slurm_logs"
+
+# Liste des dossiers contenant les fichiers fastq à traiter
+folders:
+  - "fastq1"
+  - "fastq2"
+  - "fastq3"
+
