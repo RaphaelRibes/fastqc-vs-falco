@@ -57,3 +57,32 @@ Simple, ça va etre long et relou je pense...
 - on garde un `-o falco_{{ folder }}_{{ sample }}`
 - le reste est... un peu bizarre, je préfère pas y toucher
 - on peut pas mettre `--memory`
+
+#### Récupération des stats
+Étant donné qu'on envoit des sbatch, on peu juste préciser le numéro de job dans le fichier de log et basta.
+Il faut récupérer chaque numéro de job, faire un seff, et l'attribuer au bon fichier d'entrée.
+Je vais ne premier a coup de `grep` et `>` faire un tsv pour l'envoyer dans la prochaine étape.
+
+### Comparaison des résultats
+- on peut faire un `diff` des `fastqc_data.txt` pour voir les différences
+- on peut faire un plot pour les stats de RAM et CPU
+
+Potit script python pour ça, je vais pas me prendre la tête.
+
+## Implémentation
+En fait je peux tout faire dans un script python, même la taille je peux itérer sur les fichiers et faire un `os.path.getsize(filepath)` pour chopper la taille, pas besoin de faire du `du` et du `sort` et tout ça.
+Du coup j'ai fait [getdeciles.py](scripts/getdeciles.py) qui sort un tsv par pop.
+Ensuite j'ai fait [dispta.sh](scripts/dispat.sh) pour bah dispatcher les jobs (vu que c'est en shell c'est dispat**sh** oui), j'aurai plus a copier les codes en script et les caller dans snakemake plus tard pour complètement paralléliser les étapes.
+Enfin j'ai fait [benchresults.py](scripts/benchresults.py) pour récupérer les stats de RAM, CPU et temps à partir des logs de slurm et faire les comparaisons entre les outils.
+Alors ça prend un temps de fou parce que seff est super lent, ça sera parallélisé plein balle en snakemake donc pas un problème.
+
+## Résultats préliminaire
+### Pop1
+![pop1](plots/resource_usage_pop_1.png)
+### Pop2
+![pop2](plots/resource_usage_pop_2.png)
+### Pop3
+![pop3](plots/resource_usage_pop_3.png)
+
+Du coup la moyenne de x3 en temps d'après le papier bah ptdr c'est pas vrai. J'ai pas encore fait les tests entre les fichiers de sortie tho.
+Aller maintenant pipeline.

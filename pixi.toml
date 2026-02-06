@@ -13,28 +13,70 @@ fastqc = ">=0.12.1,<0.13"
 falco = ">=1.2.5,<2"
 
 [tasks._get_sizes]
+args = ["folder"]
+depends-on = ["_accessible_data"]
+cmd = "du /scratch/projects/DATA/data/fastq{{ folder }}/*.fastq.gz | awk 'BEGIN{OFS=\"\t\"} {print $1, $2}' > size{{ folder }}.tsv"
+
+[tasks.get_deciles]
+args = ["folder"]
+depends-on = [ "_mkdir_outputs" ]
+cmd = "python scripts/getdeciles.py -f {{ folder }}"
+#inputs = ["/scratch/projects/DATA/data/fastq{{ folder }}/E*.gz"]  # Can't take absolute paths, and pixi can't go through ln
+outputs = ["outputs/deciles_files_{{ folder }}.tsv"]
+
+[tasks.get_all_deciles]
+depends-on = [
+    { task = "get_deciles", args = ["1"] },
+    { task = "get_deciles", args = ["2"] },
+    { task = "get_deciles", args = ["3"] },
+]
+
+[tasks.dispatsh_pop]
+args = ["folder"]
+depends-on = [ "_mkdir_outputs" ]
+cmd = "./scripts/dispat.sh {{ folder }}"
+
+[tasks.dispatsh]
+depends-on = [
+    { task = "dispatsh_pop", args = ["1"] },
+    { task = "dispatsh_pop", args = ["2"] },
+    { task = "dispatsh_pop", args = ["3"] },
+]
+
+# Helpers
+[tasks._mkdir]
 args = ["folder", "sample"]
-cmd = "du /scratch/projects/DATA/data/fastq{{ folder }}/{{ sample }}.fastq.gz > size{{ folder }}.tsv"
+cmd = "mkdir -p outputs/fastqc_{{ folder }}_{{ sample }}"
+
+[tasks._mkdir_outputs]
+cmd = "mkdir -p outputs"
+outputs = ["outputs"]
+
+[tasks._accessible_data]
+cmd = "ln -s /scratch/projects/DATA/data data"
+outputs = ["data"]
 
 [tasks.run_fastqc]
 args = ["folder", "sample"]
-cmd = "fastqc /scratch/projects/DATA/data/fastq{{ folder }}/{{ sample }}.fastq.gz -o fastqc_{{ folder }}_{{ sample }} --extract --memory 10000"
+depends-on = [ "_mkdir_outputs", { task = "_mkdir", args = ["{{ folder }}", "{{ sample }}"] } ]
+cmd = "fastqc /scratch/projects/DATA/data/fastq{{ folder }}/{{ sample }}.fastq.gz -o outputs/fastqc_{{ folder }}_{{ sample }} --extract --memory 10000"
 
 [tasks.run_falco]
+depends-on = [ "_mkdir_outputs" ]
 args = ["folder", "sample"]
-cmd = "fastqc /scratch/projects/DATA/data/fastq{{ folder }}/{{ sample }}.fastq.gz -o fastqc_{{ folder }}_{{ sample }}"
+cmd = "falco /scratch/projects/DATA/data/fastq{{ folder }}/{{ sample }}.fastq.gz -o outputs/falco_{{ folder }}_{{ sample }}"
 
 
 
-[feature.plotit.dependencies]
+[feature.python.dependencies]
 python = "*"
 
-[feature.plotit.pypi-dependencies]
+[feature.python.pypi-dependencies]
 matplotlib = "*"
 seaborn = "*"
 pandas = "*"
 
-[feature.plotit.tasks.plot_all]
+[feature.python.tasks.plot_all]
 cmd = "mkdir -p plots && python scripts/plotit.py"
 
 
@@ -45,12 +87,12 @@ snakemake-executor-plugin-slurm = { version = ">=2.1.0,<3", channel = "bioconda"
 [feature.pipeline.tasks.dry_run]
 cmd = "snakemake --cores 1 --dry-run --printshellcmds"
 
-[feature.pipeline.tasks.run_sbatch]
-cmd = "sbatch submit_pipeline.sh"
-
-[feature.pipeline.tasks.run_srun]
-cmd = "srun submit_pipeline.sh"
+[feature.pipeline.tasks.pipeline]
+args = [
+    { "arg" = "mode", "default" = "sbatch" }
+]
+cmd = "{{ mode }} submit_pipeline.sh"
 
 [environments]
-plotit = { features = ["plotit"], no-default-feature = true }
-pipeline = ["pipeline", "plotit"]
+python = { features = ["python"], no-default-feature = true }
+pipeline = ["pipeline", "python"]
