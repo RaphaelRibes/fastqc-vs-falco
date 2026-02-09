@@ -96,7 +96,6 @@ cmd = "mkdir -p plots && python scripts/benchresults.py"
 
 [feature.pipeline.dependencies]
 snakemake = ">=9.16.2,<10"
-snakemake-executor-plugin-slurm = { version = ">=2.1.0,<3", channel = "bioconda" }
 
 [feature.pipeline.tasks.dryrun]
 cmd = "snakemake --cores 1 --dry-run --printshellcmds"
@@ -106,6 +105,7 @@ cmd = "snakemake --unlock"
 
 [feature.pipeline.pypi-dependencies]
 snakemake-logger-plugin-snkmt = ">=0.1.6, <0.2"
+snakemake-executor-plugin-slurm = ">=2.2.0, <3"
 
 [feature.rapport.dependencies]
 typst = "*"
