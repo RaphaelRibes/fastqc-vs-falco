@@ -1,7 +1,5 @@
 import os
 import glob
-import re
-import subprocess
 import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
@@ -14,150 +12,144 @@ PLOTS_DIR = os.path.join(BASE_DIR, 'plots')
 os.makedirs(PLOTS_DIR, exist_ok=True)
 
 
-# Hepers
-def parse_time(time_str):
-    """Convertit une durée SLURM (HH:MM:SS) en secondes."""
-    if not time_str or 'of' in time_str: return 0
-    parts = list(map(int, time_str.split(':')))
-    seconds = 0
-    if len(parts) == 3:   seconds = parts[0] * 3600 + parts[1] * 60 + parts[2]
-    elif len(parts) == 2: seconds = parts[0] * 60 + parts[1]
-    return seconds
+def load_efficiency_report(base_dir):
+    """
+    Cherche et charge le rapport d'efficacité Slurm (CSV) généré par Snakemake.
+    Renvoie un DataFrame indexé par 'MainJobID' pour une recherche rapide.
+    """
+    report_files = glob.glob(os.path.join(base_dir, 'efficiency_report_*.csv'))
 
-def parse_memory(mem_str):
-    """Convertit une string mémoire (ex: '1.50 GB') en Go (float)."""
-    if not mem_str: return 0.0
-    parts = mem_str.split()
-    if len(parts) != 2: return 0.0
-    value = float(parts[0])
-    unit = parts[1]
-    if unit == 'GB': return value
-    elif unit == 'MB': return value / 1024
-    elif unit == 'KB': return value / (1024 ** 2)
-    return value
-
-def get_seff_data(job_id):
-    """Exécute seff et parse la sortie."""
-    try:
-        result = subprocess.run(['seff', str(job_id)], capture_output=True, text=True)
-        output = result.stdout
-    except FileNotFoundError:
-        print(f"Erreur: job ID {job_id} n'existe pas.")
+    if not report_files:
+        print("ERREUR: Aucun fichier 'efficiency_report_*.csv' trouvé à la racine.")
         return None
 
-    data = {'cpu_time_sec': 0, 'wall_time_sec': 0, 'memory_gb': 0.0}
-    for line in output.split('\n'):
-        line = line.strip()
-        if   line.startswith('CPU Utilized:'):        data['cpu_time_sec'] = parse_time(line.split(':', 1)[1].strip())
-        elif line.startswith('Job Wall-clock time:'): data['wall_time_sec'] = parse_time(line.split(':', 1)[1].strip())
-        elif line.startswith('Memory Utilized:'):     data['memory_gb'] = parse_memory(line.split(':', 1)[1].strip())
-    return data
+    if len(report_files) > 1:
+        print("AVERTISSEMENT: Plusieurs fichiers 'efficiency_report_*.csv' trouvés. Le premier sera utilisé :")
+        for f in report_files:
+            print(f" - {f}")
+
+    report_file = report_files[0]
+    print(f"Chargement du rapport Slurm : {report_file}")
+
+    df = pd.read_csv(report_file)
+
+    if 'MainJobID' in df.columns: df['Lookup_ID'] = df['MainJobID'].astype(str)
+    else:                         df['Lookup_ID'] = df['JobID'].astype(str).apply(lambda x: x.split('.')[0])
+
+    return df.set_index('Lookup_ID')
+
 
 def load_file_sizes():
+    """Charge les tailles des fichiers depuis les TSV deciles."""
     sizes = {}
-    for pop in [1, 2, 3]:
-        tsv_file = os.path.join(OUTPUT_DIR, f'deciles_files_{pop}.tsv')
-        if os.path.exists(tsv_file):
+    tsv_files = glob.glob(os.path.join(OUTPUT_DIR, 'deciles_files_*.tsv'))
+
+    for tsv_file in tsv_files:
+        basename = os.path.basename(tsv_file)
+        folder_name = basename.replace('deciles_files_', '').replace('.tsv', '')
+
+        try:
             df = pd.read_csv(tsv_file, sep='\t')
             for _, row in df.iterrows():
                 filename = os.path.basename(row['path'])
                 sample_name = filename.replace('.fastq.gz', '')
-                sizes[(str(pop), sample_name)] = row['size']
+                sizes[(folder_name, sample_name)] = row['size']
+        except Exception as e:
+            print(f"Attention: Impossible de lire {tsv_file} ({e})")
+
     return sizes
 
 
 def main():
     file_sizes = load_file_sizes()
-    log_files = glob.glob(os.path.join(LOG_DIR, '*.out'))
-    regex = re.compile(r"(?P<tool>qc|fc)_(?P<pop>\d+)_(?P<sample>.+)_(?P<jobid>\d+)\.out")
+    slurm_data = load_efficiency_report(BASE_DIR)
+    if slurm_data is None: return
 
+    log_files = glob.glob(os.path.join(LOG_DIR, 'rule_run_*', '*', '*.log'))
     data_records = []
     processed_jobs = set()
     csv_path = os.path.join(OUTPUT_DIR, 'resources_usage.csv')
 
-    if not os.path.exists(csv_path):  # seff + regex c'est tarping lent j'ai pas envie le de relancer a chaque fois
-        for log_file in log_files:
-            filename = os.path.basename(log_file)
-            match = regex.match(filename)
-            if match:
-                info = match.groupdict()
-                job_id = info['jobid']
-                if job_id in processed_jobs: continue
-                processed_jobs.add(job_id)
+    print(f"Analyse de {len(log_files)} fichiers de log pour le mapping...")
+    for log_file in log_files:
+        parts = log_file.split(os.sep)
+        rule_dir = parts[-3]
+        sample_pop_dir = parts[-2]
+        job_id = parts[-1].replace('.log', '')
 
-                tool_name = "FastQC" if info['tool'] == 'qc' else "Falco"
-                pop = info['pop']
-                sample = info['sample']
+        if job_id in processed_jobs: continue
+        processed_jobs.add(job_id)
 
-                file_size = file_sizes.get((pop, sample))
-                if file_size is None: continue
+        tool_name = "Falco" if "falco" in rule_dir else "FastQC"
+        found_pop = None
+        found_sample = None
 
-                usage = get_seff_data(job_id)
-                if usage:
-                    data_records.append({
-                        'Population': pop,
-                        'Tool': tool_name,
-                        'Sample': sample,
-                        'Job_ID': job_id,
-                        'File_Size_GB': file_size / (1024 ** 3),
-                        'RAM_Used_GB': usage['memory_gb'],
-                        'CPU_Time_s': usage['cpu_time_sec'],
-                        'Wall_Time_s': usage['wall_time_sec']
-                    })
-        df = pd.DataFrame(data_records)
-        if df.empty:
-            print("Aucune donnée.")
-            return
-        df.to_csv(csv_path, index=False)
-        print(f"Données sauvegardées : {csv_path}")
-    else:
-        print(f"Le fichier {csv_path} existe déjà. Chargement des données depuis ce fichier.")
-        df = pd.read_csv(csv_path)
+        for (pop_key, sample_key) in file_sizes.keys():
+            if sample_pop_dir == f"{pop_key}_{sample_key}":
+                found_pop = pop_key
+                found_sample = sample_key
+                break
+
+        if not found_pop:
+            if "_" in sample_pop_dir:
+                found_pop = sample_pop_dir.split('_')[0]
+                found_sample = sample_pop_dir[len(found_pop) + 1:]
+            else:
+                continue
+
+        file_size = file_sizes.get((found_pop, found_sample), 0)
+
+        if job_id in slurm_data.index:
+            job_row = slurm_data.loc[job_id]
+            if isinstance(job_row, pd.DataFrame): job_row = job_row.iloc[0]
+            ram_gb = job_row.get('MaxRSS_MB', 0) / 1024.0
+            cpu_s = job_row.get('TotalCPU_sec', 0)
+            wall_s = job_row.get('Elapsed_sec', 0)
+
+            data_records.append({
+                'Population': found_pop,
+                'Tool': tool_name,
+                'Sample': found_sample,
+                'Job_ID': job_id,
+                'File_Size_GB': file_size / (1024 ** 3),  # Octets -> Go
+                'RAM_Used_GB': ram_gb,
+                'CPU_Time_s': cpu_s,
+                'Wall_Time_s': wall_s
+            })
+
+    if not data_records:
+        print("Aucune donnée correspondante trouvée entre les logs et le rapport Slurm.")
+        return
+
+    df = pd.DataFrame(data_records)
+    df.to_csv(csv_path, index=False)
+    print(f"Données consolidées sauvegardées : {csv_path}")
 
     sns.set_theme(style="whitegrid")
     tool_palette = {"FastQC": "tab:blue", "Falco": "tab:orange"}
-    tool_order = ["FastQC", "Falco"]
-    metrics = [
-        ('RAM_Used_GB', 'RAM (Go)'),
-        ('CPU_Time_s', 'Temps CPU (s)'),
-        ('Wall_Time_s', 'Temps Réel (s)')
-    ]
+    metrics = [('RAM_Used_GB', 'RAM (Go)'), ('CPU_Time_s', 'Temps CPU (s)'), ('Wall_Time_s', 'Temps Réel (s)')]
+    unique_pops = df['Population'].unique()
+    print(f"Génération des graphiques par population pour : {', '.join(unique_pops)}")
 
-    populations = df['Population'].unique()
-
-    for pop in sorted(populations):
+    # 1. Generate individual plots per population
+    for pop in unique_pops:
         pop_df = df[df['Population'] == pop]
+        if pop_df.empty: continue
 
         fig, axes = plt.subplots(1, 3, figsize=(18, 6))
-        fig.suptitle(f'Ressources - Population {pop}', fontsize=16, y=0.98)
+        fig.suptitle(f'Ressources - {pop}', fontsize=16)
 
         handles, labels = None, None
         for i, (col, ylabel) in enumerate(metrics):
-            # On active la légende=True temporairement pour récupérer les handles
-            # mais on la désactive pour l'affichage final via le paramètre legend=False
             ax = axes[i]
-            sns.scatterplot(
-                data=pop_df,
-                x='File_Size_GB',
-                y=col,
-                hue='Tool',
-                style='Tool',
-                s=100,
-                hue_order=tool_order,
-                style_order=tool_order,
-                palette=tool_palette,
-                ax=ax
-            )
+            sns.scatterplot(data=pop_df, x='File_Size_GB', y=col, hue='Tool', style='Tool',
+                            s=100, palette=tool_palette, ax=ax)
 
-            # Merci gemini pour ça j'avais des graphs pas beau
-            if len(pop_df) > 1:
+            if len(pop_df) > 1 and pop_df[col].nunique() > 1:
                 try:
-                    sns.regplot(
-                        data=pop_df, x='File_Size_GB', y=col, scatter=False,
-                        ax=ax, color='gray', truncate=False, ci=None, line_kws={'alpha': 0.3}
-                    )
-                except:
-                    pass
+                    sns.regplot(data=pop_df, x='File_Size_GB', y=col, scatter=False,
+                                ax=ax, color='gray', ci=None, line_kws={'alpha': 0.5})
+                except Exception: pass
 
             ax.set_xlabel('Taille Fichier (Go)')
             ax.set_ylabel(ylabel)
@@ -165,17 +157,63 @@ def main():
             if i == 0: handles, labels = ax.get_legend_handles_labels()
             if ax.get_legend(): ax.get_legend().remove()
 
-        # Ajouter une légende UNIQUE pour toute la figure
         if handles and labels:
             fig.legend(handles, labels, loc='lower center', bbox_to_anchor=(0.5, 0.02),
                        ncol=2, frameon=True, fontsize='large', title="Outil")
 
         plt.tight_layout(rect=[0, 0.15, 1, 1])
-
         plot_path = os.path.join(PLOTS_DIR, f'resource_usage_pop_{pop}.png')
         plt.savefig(plot_path)
-        print(f"Graphique généré : {plot_path}")
+        print(f"Graphique population généré : {plot_path}")
         plt.close()
+
+    print("Génération du graphique global de comparaison...")
+
+    fig, axes = plt.subplots(1, 3, figsize=(20, 6))
+    fig.suptitle('Benchmark Comparison: FastQC vs Falco (All Populations)', fontsize=16, fontweight='bold')
+
+    # Plot 1: RAM Usage vs File Size
+    sns.scatterplot(
+        data=df, x='File_Size_GB', y='RAM_Used_GB',
+        hue='Tool', style='Population', s=80, ax=axes[0]
+    )
+    axes[0].set_title('RAM Usage vs File Size')
+    axes[0].set_ylabel('RAM Used (GB)')
+    axes[0].set_xlabel('Input File Size (GB)')
+
+    # Plot 2: CPU Time vs File Size
+    sns.scatterplot(
+        data=df, x='File_Size_GB', y='CPU_Time_s',
+        hue='Tool', style='Population', s=80, ax=axes[1]
+    )
+    axes[1].set_title('CPU Time vs File Size')
+    axes[1].set_ylabel('CPU Time (s)')
+    axes[1].set_xlabel('Input File Size (GB)')
+
+    # Plot 3: Wall Time vs File Size
+    sns.scatterplot(
+        data=df, x='File_Size_GB', y='Wall_Time_s',
+        hue='Tool', style='Population', s=80, ax=axes[2]
+    )
+    axes[2].set_title('Wall Time vs File Size')
+    axes[2].set_ylabel('Wall Time (s)')
+    axes[2].set_xlabel('Input File Size (GB)')
+
+    plt.tight_layout()
+    global_plot_path = os.path.join(PLOTS_DIR, 'global_resource_usage.png')
+    plt.savefig(global_plot_path)
+    print(f"Graphique global généré : {global_plot_path}")
+    plt.close()
+
+    # Calculate and Print Efficiency Stats
+    summary = df.groupby('Tool')[['RAM_Used_GB', 'CPU_Time_s', 'Wall_Time_s']].mean().reset_index()
+    print("\n--- Average Performance Metrics by Tool ---")
+    print(summary.to_string(index=False))
+
+    df['Sec_per_GB'] = df['Wall_Time_s'] / df['File_Size_GB']
+    efficiency = df.groupby('Tool')['Sec_per_GB'].mean().reset_index()
+    print("\n--- Processing Speed (Seconds per 1 GB Input) ---")
+    print(efficiency.to_string(index=False))
 
 
 if __name__ == "__main__":

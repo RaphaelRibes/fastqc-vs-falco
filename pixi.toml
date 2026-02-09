@@ -7,6 +7,13 @@ version = "0.1.0"
 [tasks]
 cleanup = "rm -rf slurm_logs/ .snakemake/"
 
+[tasks.start]
+args = [
+    { arg = "mode", default = "sbatch"}
+]
+depends-on = ["_mkdir_slurm_logs"]
+cmd = "{{ mode }} ./run_workflow.sh"
+
 [dependencies]
 openjdk = "11.*"
 fastqc = ">=0.12.1,<0.13"
@@ -38,9 +45,9 @@ cmd = "./scripts/dispat.sh {{ folder }}"
 
 [tasks.dispatsh]
 depends-on = [
-    { task = "dispatsh_pop", args = ["1"] },
-    { task = "dispatsh_pop", args = ["2"] },
-    { task = "dispatsh_pop", args = ["3"] },
+    { task = "dispatsh_pop", args = ["fastq1"] },
+    { task = "dispatsh_pop", args = ["fastq2"] },
+    { task = "dispatsh_pop", args = ["fastq3"] },
 ]
 
 # Helpers
@@ -49,8 +56,12 @@ args = ["folder", "sample"]
 cmd = "mkdir -p outputs/fastqc_{{ folder }}_{{ sample }}"
 
 [tasks._mkdir_outputs]
-cmd = "pwd -P && mkdir -p outputs"
+cmd = "mkdir -p outputs"
 outputs = ["outputs"]
+
+[tasks._mkdir_slurm_logs]
+cmd = "mkdir -p slurm_logs"
+outputs = ["slurm_logs"]
 
 [tasks._accessible_data]
 cmd = "ln -s /scratch/projects/DATA/data data"
@@ -79,19 +90,22 @@ pandas = "*"
 [feature.python.tasks.plot_all]
 cmd = "mkdir -p plots && python scripts/plotit.py"
 
+[feature.python.tasks.bench]
+cmd = "mkdir -p plots && python scripts/benchresults.py"
+
 
 [feature.pipeline.dependencies]
 snakemake = ">=9.16.2,<10"
 snakemake-executor-plugin-slurm = { version = ">=2.1.0,<3", channel = "bioconda" }
 
-[feature.pipeline.tasks.dry_run]
+[feature.pipeline.tasks.dryrun]
 cmd = "snakemake --cores 1 --dry-run --printshellcmds"
 
-[feature.pipeline.tasks.pipeline]
-args = [
-    { "arg" = "mode", "default" = "sbatch" }
-]
-cmd = "{{ mode }} submit_pipeline.sh"
+[feature.pipeline.tasks.unlock]
+cmd = "snakemake --unlock"
+
+[feature.pipeline.pypi-dependencies]
+snakemake-logger-plugin-snkmt = ">=0.1.6, <0.2"
 
 [environments]
 python = { features = ["python"], no-default-feature = true }

@@ -1,0 +1,25 @@
+executor: slurm
+jobs: 100
+latency-wait: 60
+
+slurm-logdir: "slurm_logs"
+slurm-keep-successful-logs: True
+slurm-efficiency-report: True
+
+default-resources:
+  slurm_partition: "cpu-dedicated"
+  slurm_account: "dedicated-cpu@cirad"
+  runtime: 60
+  mem_mb: 2000
+
+# Overrides
+set-resources:
+  run_fastqc:
+    mem: 10000MB
+  run_falco:
+    mem: 10000MB
+
+#slurm-extra:
+#  --job-name="snakemake.{rule}.{wildcards}"
+#  --output="slurm_logs/{rule}-{wildcards}.out"
+#  --error="slurm_logs/{rule}-{wildcards}.err"
