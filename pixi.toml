@@ -107,6 +107,16 @@ cmd = "snakemake --unlock"
 [feature.pipeline.pypi-dependencies]
 snakemake-logger-plugin-snkmt = ">=0.1.6, <0.2"
 
+[feature.rapport.dependencies]
+typst = "*"
+
+[feature.rapport.tasks.compile_rapport]
+cmd = "typst compile --root . rapport/rapport_benchmark.typ rapport/rapport_benchmark.pdf"
+
+[feature.rapport.tasks.watch_rapport]
+cmd = "typst watch --root . rapport/rapport_benchmark.typ rapport/rapport_benchmark.pdf"
+
 [environments]
 python = { features = ["python"], no-default-feature = true }
 pipeline = ["pipeline", "python"]
+rapport = { features = ["rapport"], no-default-feature = true }
