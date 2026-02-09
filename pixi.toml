@@ -18,17 +18,17 @@ depends-on = ["_accessible_data"]
 cmd = "du /scratch/projects/DATA/data/fastq{{ folder }}/*.fastq.gz | awk 'BEGIN{OFS=\"\t\"} {print $1, $2}' > size{{ folder }}.tsv"
 
 [tasks.get_deciles]
-args = ["folder"]
+args = ["folder", "output"]
 depends-on = [ "_mkdir_outputs" ]
-cmd = "python scripts/getdeciles.py -f {{ folder }}"
+cmd = "python scripts/getdeciles.py -f {{ folder }} -o {{ output }}"
 #inputs = ["/scratch/projects/DATA/data/fastq{{ folder }}/E*.gz"]  # Can't take absolute paths, and pixi can't go through ln
-outputs = ["outputs/deciles_files_{{ folder }}.tsv"]
+outputs = ["{{ output }}"]
 
 [tasks.get_all_deciles]
 depends-on = [
-    { task = "get_deciles", args = ["1"] },
-    { task = "get_deciles", args = ["2"] },
-    { task = "get_deciles", args = ["3"] },
+    { task = "get_deciles", args = ["fastq1"] },
+    { task = "get_deciles", args = ["fastq2"] },
+    { task = "get_deciles", args = ["fastq3"] },
 ]
 
 [tasks.dispatsh_pop]
@@ -49,7 +49,7 @@ args = ["folder", "sample"]
 cmd = "mkdir -p outputs/fastqc_{{ folder }}_{{ sample }}"
 
 [tasks._mkdir_outputs]
-cmd = "mkdir -p outputs"
+cmd = "pwd -P && mkdir -p outputs"
 outputs = ["outputs"]
 
 [tasks._accessible_data]
@@ -59,12 +59,12 @@ outputs = ["data"]
 [tasks.run_fastqc]
 args = ["folder", "sample"]
 depends-on = [ "_mkdir_outputs", { task = "_mkdir", args = ["{{ folder }}", "{{ sample }}"] } ]
-cmd = "fastqc /scratch/projects/DATA/data/fastq{{ folder }}/{{ sample }}.fastq.gz -o outputs/fastqc_{{ folder }}_{{ sample }} --extract --memory 10000"
+cmd = "fastqc /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o outputs/fastqc_{{ folder }}_{{ sample }} --extract --memory 10000"
 
 [tasks.run_falco]
 depends-on = [ "_mkdir_outputs" ]
 args = ["folder", "sample"]
-cmd = "falco /scratch/projects/DATA/data/fastq{{ folder }}/{{ sample }}.fastq.gz -o outputs/falco_{{ folder }}_{{ sample }}"
+cmd = "falco /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o outputs/falco_{{ folder }}_{{ sample }}"
 
 
 
