@@ -40,7 +40,7 @@ def aggregate_qc(wildcards):
 rule all:
     input:
         expand(os.path.join(OUTPUT_DIR, "complete_for_{folder}.txt"), folder=FOLDERS),
-        os.path.join(OUTPUT_DIR,"summary_of_differences.txt"),
+        os.path.join(OUTPUT_DIR,"summary_of_differences.tsv"),
 
 checkpoint generate_deciles:
     input:

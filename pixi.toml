@@ -5,14 +5,14 @@ platforms = ["linux-64"]
 version = "0.1.0"
 
 [tasks]
-cleanup = "rm -rf slurm_logs/ .snakemake/"
+cleanup = "rm -rf $INIT_CWD/slurm_logs/ $INIT_CWD/.snakemake/"
 
 [tasks.start]
 args = [
     { arg = "mode", default = "sbatch"}
 ]
 depends-on = ["_mkdir_slurm_logs"]
-cmd = "{{ mode }} ./run_workflow.sh"
+cmd = "{{ mode }} $PIXI_PROJECT_ROOT/run_workflow.sh"
 
 [dependencies]
 openjdk = "11.*"
@@ -22,7 +22,7 @@ falco = ">=1.2.5,<2"
 [tasks._get_sizes]
 args = ["folder"]
 depends-on = ["_accessible_data"]
-cmd = "du /scratch/projects/DATA/data/fastq{{ folder }}/*.fastq.gz | awk 'BEGIN{OFS=\"\t\"} {print $1, $2}' > size{{ folder }}.tsv"
+cmd = "du /scratch/projects/DATA/data/fastq{{ folder }}/*.fastq.gz | awk 'BEGIN{OFS=\"\t\"} {print $1, $2}' > $INIT_CWD/size{{ folder }}.tsv"
 
 [tasks.get_deciles]
 args = ["folder", "output"]
@@ -41,7 +41,7 @@ depends-on = [
 [tasks.dispatsh_pop]
 args = ["folder"]
 depends-on = [ "_mkdir_outputs" ]
-cmd = "./scripts/dispat.sh {{ folder }}"
+cmd = "$PIXI_PROJECT_ROOT/scripts/dispat.sh {{ folder }}"
 
 [tasks.dispatsh]
 depends-on = [
@@ -53,14 +53,14 @@ depends-on = [
 # Helpers
 [tasks._mkdir]
 args = ["folder", "sample"]
-cmd = "mkdir -p outputs/fastqc-falco/fastqc_{{ folder }}_{{ sample }}"
+cmd = "mkdir -p $INIT_CWD/outputs/fastqc-falco/fastqc_{{ folder }}_{{ sample }}"
 
 [tasks._mkdir_outputs]
-cmd = "mkdir -p outputs/fastqc-falco"
+cmd = "mkdir -p $INIT_CWD/outputs/fastqc-falco"
 outputs = ["outputs"]
 
 [tasks._mkdir_slurm_logs]
-cmd = "mkdir -p slurm_logs"
+cmd = "mkdir -p $INIT_CWD/slurm_logs"
 outputs = ["slurm_logs"]
 
 [tasks._accessible_data]
@@ -70,12 +70,12 @@ outputs = ["data"]
 [tasks.run_fastqc]
 args = ["folder", "sample"]
 depends-on = [ "_mkdir_outputs", { task = "_mkdir", args = ["{{ folder }}", "{{ sample }}"] } ]
-cmd = "fastqc /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o outputs/fastqc-falco/fastqc_{{ folder }}_{{ sample }} --extract --memory 10000"
+cmd = "fastqc /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o $INIT_CWD/outputs/fastqc-falco/fastqc_{{ folder }}_{{ sample }} --extract --memory 10000"
 
 [tasks.run_falco]
 depends-on = [ "_mkdir_outputs" ]
 args = ["folder", "sample"]
-cmd = "falco /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o outputs/fastqc-falco/falco_{{ folder }}_{{ sample }}"
+cmd = "falco /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o $INIT_CWD/outputs/fastqc-falco/falco_{{ folder }}_{{ sample }}"
 
 
 
@@ -88,10 +88,10 @@ seaborn = "*"
 pandas = "*"
 
 [feature.python.tasks.plot_all]
-cmd = "mkdir -p plots && python scripts/plotit.py"
+cmd = "mkdir -p $INIT_CWD/plots && python $INIT_CWD/scripts/plotit.py"
 
 [feature.python.tasks.bench]
-cmd = "mkdir -p plots && python scripts/benchresults.py"
+cmd = "mkdir -p $INIT_CWD/plots && python $INIT_CWD/scripts/benchresults.py"
 
 
 [feature.pipeline.dependencies]
@@ -111,10 +111,10 @@ snakemake-executor-plugin-slurm = ">=2.2.0, <3"
 typst = "*"
 
 [feature.rapport.tasks.compile_rapport]
-cmd = "typst compile --root . rapport/rapport_benchmark.typ rapport/rapport_benchmark.pdf"
+cmd = "typst compile --root . $INIT_CWD/rapport/rapport_benchmark.typ $INIT_CWD/rapport/rapport_benchmark.pdf"
 
 [feature.rapport.tasks.watch_rapport]
-cmd = "typst watch --root . rapport/rapport_benchmark.typ rapport/rapport_benchmark.pdf"
+cmd = "typst watch --root . $INIT_CWD/rapport/rapport_benchmark.typ $INIT_CWD/rapport/rapport_benchmark.pdf"
 
 [environments]
 python = { features = ["python"], no-default-feature = true }

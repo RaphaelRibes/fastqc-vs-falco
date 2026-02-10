@@ -9,4 +9,4 @@
 #SBATCH --partition=cpu-dedicated
 #SBATCH --account=dedicated-cpu@cirad-normal
 
-pixi run -e pipeline snakemake --profile .config/slurm_profile --printshellcmds --logger snkmt
+pixi run -e pipeline snakemake --profile .config/slurm_profile --printshellcmds --logger snkmt --use-singularity --apptainer-prefix img
