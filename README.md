@@ -1,4 +1,4 @@
-# FastQC vs Falco — Benchmark Comparatif
+# FastQC vs Falco - Benchmark Comparatif
 
 [![Pixi Badge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/prefix-dev/pixi/main/assets/badge/v0.json)](https://pixi.sh)
 [![Snakemake](https://img.shields.io/badge/Workflow-Snakemake-blue)](https://snakemake.readthedocs.io)
