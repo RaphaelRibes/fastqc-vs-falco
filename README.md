@@ -132,7 +132,6 @@ graph TD
 | `diff_fastqc_falco` | Compare les sorties module par module (`diff_fastqc.py`) |
 | `summarize_folder_diffs` | Résume les différences par population (`summarize_diffs.py`) |
 | `merge_summaries` | Fusionne les résumés en un fichier `summary_of_differences.tsv` |
-| `everything_ran_nothing_stayed` | Sentinel — marque la complétion d'un dossier |
 
 ## Méthodologie
 
