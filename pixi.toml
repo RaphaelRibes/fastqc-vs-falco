@@ -53,10 +53,10 @@ depends-on = [
 # Helpers
 [tasks._mkdir]
 args = ["folder", "sample"]
-cmd = "mkdir -p outputs/fastqc_{{ folder }}_{{ sample }}"
+cmd = "mkdir -p outputs/fastqc-falco/fastqc_{{ folder }}_{{ sample }}"
 
 [tasks._mkdir_outputs]
-cmd = "mkdir -p outputs"
+cmd = "mkdir -p outputs/fastqc-falco"
 outputs = ["outputs"]
 
 [tasks._mkdir_slurm_logs]
@@ -70,12 +70,12 @@ outputs = ["data"]
 [tasks.run_fastqc]
 args = ["folder", "sample"]
 depends-on = [ "_mkdir_outputs", { task = "_mkdir", args = ["{{ folder }}", "{{ sample }}"] } ]
-cmd = "fastqc /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o outputs/fastqc_{{ folder }}_{{ sample }} --extract --memory 10000"
+cmd = "fastqc /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o outputs/fastqc-falco/fastqc_{{ folder }}_{{ sample }} --extract --memory 10000"
 
 [tasks.run_falco]
 depends-on = [ "_mkdir_outputs" ]
 args = ["folder", "sample"]
-cmd = "falco /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o outputs/falco_{{ folder }}_{{ sample }}"
+cmd = "falco /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o outputs/fastqc-falco/falco_{{ folder }}_{{ sample }}"
 
 
 
