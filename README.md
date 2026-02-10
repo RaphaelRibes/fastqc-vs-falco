@@ -122,9 +122,6 @@ graph TD
     C --> D
     D --> E[summarize_folder_diffs]
     E --> F[merge_summaries]
-    B --> G[everything_ran_nothing_stayed]
-    C --> G
-    D --> G
 ```
 
 | Règle | Description |

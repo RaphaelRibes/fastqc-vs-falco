@@ -39,7 +39,6 @@ def aggregate_qc(wildcards):
 
 rule all:
     input:
-        expand(os.path.join(OUTPUT_DIR, "complete_for_{folder}.txt"), folder=FOLDERS),
         os.path.join(OUTPUT_DIR,"summary_of_differences.tsv"),
 
 checkpoint generate_deciles:
@@ -94,9 +93,3 @@ rule merge_summaries:
     run:
         dfs = [pd.read_csv(f,sep="\t") for f in input]
         pd.concat(dfs).to_csv(output[0],sep="\t",index=False)
-
-rule everything_ran_nothing_stayed:
-    input:
-        aggregate_qc
-    output:
-        touch(os.path.join(OUTPUT_DIR, "complete_for_{folder}.txt"))
