@@ -215,6 +215,9 @@ def main():
     print("\n--- Processing Speed (Seconds per 1 GB Input) ---")
     print(efficiency.to_string(index=False))
 
+    df.to_csv(os.path.join(OUTPUT_DIR, 'detailed_resource_usage.csv'), index=False)
+    print(f"Données détaillées sauvegardées : {os.path.join(OUTPUT_DIR, 'detailed_resource_usage.csv')}")
+
 
 if __name__ == "__main__":
     main()
