@@ -103,7 +103,7 @@ def main():
             job_row = slurm_data.loc[job_id]
             if isinstance(job_row, pd.DataFrame): job_row = job_row.iloc[0]
             ram_gb = job_row.get('MaxRSS_MB', 0) / 1024.0
-            cpu_s = job_row.get('TotalCPU_sec', 0)
+            cpu_eff = job_row.get('CPU Efficiency (%)', 0)
             wall_s = job_row.get('Elapsed_sec', 0)
 
             data_records.append({
@@ -113,7 +113,7 @@ def main():
                 'Job_ID': job_id,
                 'File_Size_GB': file_size / (1024 ** 3),  # Octets -> Go
                 'RAM_Used_GB': ram_gb,
-                'CPU_Time_s': cpu_s,
+                'CPU_Efficiency_Percent': cpu_eff,
                 'Wall_Time_s': wall_s
             })
 
@@ -127,7 +127,7 @@ def main():
 
     sns.set_theme(style="whitegrid")
     tool_palette = {"FastQC": "tab:blue", "Falco": "tab:orange"}
-    metrics = [('RAM_Used_GB', 'RAM (Go)'), ('CPU_Time_s', 'Temps CPU (s)'), ('Wall_Time_s', 'Temps Réel (s)')]
+    metrics = [('RAM_Used_GB', 'RAM (Go)'), ('CPU_Efficiency_Percent', 'CPU Efficiency (%)'), ('Wall_Time_s', 'Temps Réel (s)')]
     unique_pops = df['Population'].unique()
     print(f"Génération des graphiques par population pour : {', '.join(unique_pops)}")
 
@@ -181,13 +181,13 @@ def main():
     axes[0].set_ylabel('RAM Used (GB)')
     axes[0].set_xlabel('Input File Size (GB)')
 
-    # Plot 2: CPU Time vs File Size
+    # Plot 2: CPU Efficiency vs File Size
     sns.scatterplot(
-        data=df, x='File_Size_GB', y='CPU_Time_s',
+        data=df, x='File_Size_GB', y='CPU_Efficiency_Percent',
         hue='Tool', style='Population', s=80, ax=axes[1]
     )
-    axes[1].set_title('CPU Time vs File Size')
-    axes[1].set_ylabel('CPU Time (s)')
+    axes[1].set_title('CPU Efficiency vs File Size')
+    axes[1].set_ylabel('CPU Efficiency (%)')
     axes[1].set_xlabel('Input File Size (GB)')
 
     # Plot 3: Wall Time vs File Size
@@ -206,7 +206,7 @@ def main():
     plt.close()
 
     # Calculate and Print Efficiency Stats
-    summary = df.groupby('Tool')[['RAM_Used_GB', 'CPU_Time_s', 'Wall_Time_s']].mean().reset_index()
+    summary = df.groupby('Tool')[['RAM_Used_GB', 'CPU_Efficiency_Percent', 'Wall_Time_s']].mean().reset_index()
     print("\n--- Average Performance Metrics by Tool ---")
     print(summary.to_string(index=False))
 

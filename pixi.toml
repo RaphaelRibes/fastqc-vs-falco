@@ -111,10 +111,10 @@ snakemake-executor-plugin-slurm = ">=2.2.0, <3"
 typst = "*"
 
 [feature.rapport.tasks.compile_rapport]
-cmd = "typst compile --root . $INIT_CWD/rapport/rapport_benchmark.typ $INIT_CWD/rapport/rapport_benchmark.pdf"
+cmd = "typst compile --root . $INIT_CWD/rapport/rapport.typ $INIT_CWD/rapport/rapport.pdf"
 
 [feature.rapport.tasks.watch_rapport]
-cmd = "typst watch --root . $INIT_CWD/rapport/rapport_benchmark.typ $INIT_CWD/rapport/rapport_benchmark.pdf"
+cmd = "typst watch --root . $INIT_CWD/rapport/rapport.typ $INIT_CWD/rapport/rapport.pdf"
 
 [environments]
 python = { features = ["python"], no-default-feature = true }
