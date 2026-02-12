@@ -1,3 +1,5 @@
+#import "@preview/oxdraw:0.1.0": *
+
 // =============================================================================
 // Rapport de Benchmark: FastQC vs Falco
 // =============================================================================
@@ -119,6 +121,16 @@ permettant d'analyser l'impact de la taille sur les performances.
 )
 
 == Pipeline d'analyse
+
+#oxdraw("
+graph LR
+    A[generate_deciles] --> B[run_fastqc]
+    A --> C[run_falco]
+    B --> D[diff_fastqc<br/>falco]
+    C --> D
+    D --> E[summarize<br/>folder_diffs]
+    E --> F[merge_summaries]
+")
 
 Le benchmark a été géré `Snakemake` pour la paralélisation et `Pixi` pour les environnements logiciels.
 L'exécution a eu lieu sur un cluster HPC via SLURM.
