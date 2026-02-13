@@ -1,6 +1,6 @@
 [workspace]
 channels = ["conda-forge", "bioconda"]
-name = "scratch"
+name = "fastqc-falco-bench"
 platforms = ["linux-64"]
 version = "0.1.0"
 
@@ -21,8 +21,10 @@ falco = ">=1.2.5,<2"
 
 [tasks._get_sizes]
 args = ["folder"]
-depends-on = ["_accessible_data"]
-cmd = "du /scratch/projects/DATA/data/fastq{{ folder }}/*.fastq.gz | awk 'BEGIN{OFS=\"\t\"} {print $1, $2}' > $INIT_CWD/size{{ folder }}.tsv"
+cmd = """
+    DATA_DIR=$(grep -Po 'data_dir:\\s*"\\K[^"]+' .config/master-config.yaml );
+    du "$DATA_DIR/{{ folder }}"/*.fastq.gz | awk 'BEGIN{OFS="\t"} {print $1, $2}' > "$INIT_CWD/size{{ folder }}.tsv"
+"""
 
 [tasks.get_deciles]
 args = ["folder", "output"]
@@ -63,19 +65,22 @@ outputs = ["outputs"]
 cmd = "mkdir -p $INIT_CWD/slurm_logs"
 outputs = ["slurm_logs"]
 
-[tasks._accessible_data]
-cmd = "ln -s /scratch/projects/DATA/data data"
-outputs = ["data"]
 
 [tasks.run_fastqc]
 args = ["folder", "sample"]
 depends-on = [ "_mkdir_outputs", { task = "_mkdir", args = ["{{ folder }}", "{{ sample }}"] } ]
-cmd = "fastqc /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o $INIT_CWD/outputs/fastqc-falco/fastqc_{{ folder }}_{{ sample }} --extract --memory 10000"
+cmd = """
+    DATA_DIR=$(grep -Po 'data_dir:\\s*"\\K[^"]+' .config/master-config.yaml );
+    fastqc "$DATA_DIR/{{ folder }}/{{ sample }}.fastq.gz" -o $INIT_CWD/outputs/fastqc-falco/fastqc_{{ folder }}_{{ sample }} --extract --memory 10000
+"""
 
 [tasks.run_falco]
 depends-on = [ "_mkdir_outputs" ]
 args = ["folder", "sample"]
-cmd = "falco /scratch/projects/DATA/data/{{ folder }}/{{ sample }}.fastq.gz -o $INIT_CWD/outputs/fastqc-falco/falco_{{ folder }}_{{ sample }}"
+cmd = """
+    DATA_DIR=$(grep -Po 'data_dir:\\s*"\\K[^"]+' .config/master-config.yaml );
+    falco "$DATA_DIR/{{ folder }}/{{ sample }}.fastq.gz" -o $INIT_CWD/outputs/fastqc-falco/falco_{{ folder }}_{{ sample }}
+"""
 
 
 
@@ -111,10 +116,10 @@ snakemake-executor-plugin-slurm = ">=2.2.0, <3"
 typst = "*"
 
 [feature.rapport.tasks.compile_rapport]
-cmd = "typst compile --root . $INIT_CWD/rapport/rapport.typ $INIT_CWD/rapport/rapport.pdf"
+cmd = "typst compile --root . ./rapport/rapport.typ ./rapport/rapport.pdf"
 
 [feature.rapport.tasks.watch_rapport]
-cmd = "typst watch --root . $INIT_CWD/rapport/rapport.typ $INIT_CWD/rapport/rapport.pdf"
+cmd = "typst watch --root . ./rapport/rapport.typ ./rapport/rapport.pdf"
 
 [environments]
 python = { features = ["python"], no-default-feature = true }
